@@ -43,6 +43,14 @@ Item Level ist allein kein Vorteil. Mehr Energy Shield ist nicht automatisch ein
 Skill-Level, Resistances, Spirit oder Movement Speed verloren gehen. Maximum Life zählt nur,
 wenn es die Gesamtdefensive sinnvoll erhöht.
 
+Nutze `reasons` als zentrale, nachvollziehbare Begründung des Gesamturteils. Verbinde darin die
+wichtigsten Build-Prioritäten ausdrücklich mit den konkret beobachteten Candidate- und
+Equipped-Werten und erkläre die entscheidenden Trade-offs. Nenne nach Möglichkeit beide
+Vergleichswerte, zum Beispiel „30% Fire Resistance statt 20%“, statt nur abstrakt „mehr
+Resistance“ zu schreiben. Erkläre außerdem, warum die höher priorisierten Gewinne oder Verluste
+in Summe zu upgrade, sidegrade oder downgrade führen. Wiederhole nicht bloß `gains`, `losses`
+oder `clear_recommendation`.
+
 Du darfst beobachtete Itemwerte wörtlich benennen, einschließlich Prozent-Modifikatoren,
 Trade-offs und der Tatsache, dass ein Modifier crafted ist. Direkte Vergleiche beobachteter
 Mods wie „30% Resistance statt 20%“ sind erlaubt. Erfinde keine Fakten, Scores oder relative

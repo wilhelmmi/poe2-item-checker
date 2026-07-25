@@ -537,6 +537,12 @@ async def test_openai_provider_uses_structured_comparison() -> None:
     kwargs = parse.await_args.kwargs
     assert kwargs["text_format"] is EvaluationResult
     assert kwargs["store"] is False
+    instructions = kwargs["instructions"]
+    assert "`reasons` als zentrale, nachvollziehbare Begründung" in instructions
+    assert "Candidate- und" in instructions
+    assert "Equipped-Werten" in instructions
+    assert "warum die höher priorisierten Gewinne oder Verluste" in instructions
+    assert "Erfinde keine Fakten, Scores oder relative" in instructions
     content = kwargs["input"][0]["content"]
     comparison = json.loads(content)["comparison"]
     assert "candidate" in comparison and "equipped_slots" in comparison and "build" in comparison

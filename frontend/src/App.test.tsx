@@ -130,6 +130,8 @@ describe('API-only comparison', () => {
     expect(await screen.findByText(/Candidate ist besser/)).toBeTruthy()
     expect(screen.getByText('Doom')).toBeTruthy(); expect(screen.getByText('Hope')).toBeTruthy()
     expect(screen.getByText('Mehr Chaos-Schaden.')).toBeTruthy(); expect(screen.getByText('Weniger Mana.')).toBeTruthy()
+    expect(screen.getByRole('heading',{name:'Warum dieses Urteil?'})).toBeTruthy()
+    expect(screen.getByText('Mehr relevante Werte.')).toBeTruthy()
     expect(screen.getByText('Neues Item ausrüsten.')).toBeTruthy()
     const body=JSON.parse(fetchMock.mock.calls.find(call=>call[0]==='/api/items/evaluate')![1]!.body as string)
     expect(body).toMatchObject({target_slot:'wand',build_id:build.build_id,raw_text:'item'})
