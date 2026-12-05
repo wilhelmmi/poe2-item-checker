@@ -45,6 +45,40 @@ docker compose up --build
 
 Frontend: `http://localhost:8080`, API-Dokumentation: `http://localhost:8080/docs`.
 
+### Laufenden Portainer-Stack aktualisieren
+
+- **Git-Stack mit lokalem Docker-Endpunkt:** Sobald die Änderung auf dem vom Stack
+  verfolgten Branch liegt, denselben Stack in Portainer öffnen und **Pull and redeploy**
+  ausführen. Die Compose-Datei verwendet `build: .`: Der Stack wird aus dem
+  aktualisierten Repo gebaut, es wird kein Registry-Image gepullt.
+- **Manuell gestarteter Compose-Stack:** Im vorhandenen Checkout auf dem Docker-Host
+  `git pull --ff-only` und danach `docker compose up -d --build` ausführen.
+- Stackname, Datenvolume `poe2-data` und die bestehende Konfiguration beibehalten.
+  Vor dem Update das vorhandene Volume sichern und nicht `down -v` ausführen.
+  Die SQLite-Datenbank bleibt im Volume; für den Import
+  ist keine neue Datenbankmigration nötig. Der bestehende Stack bietet keine eigene
+  Anmeldung: nur im vertrauenswürdigen Netz betreiben, nicht direkt im Internet freigeben.
+- Portainer dokumentiert, dass `build:` bei bestimmten Remote-Endpunkten nicht
+  funktioniert. Dann das Image außerhalb von Portainer bauen, auf den Docker-Host
+  laden oder in eine Registry pushen und im Stack `build:` durch `image:` ersetzen: [Portainer-Hinweis](https://docs.portainer.io/faqs/known-issues/docker-compose-files-including-build-steps-fail).
+
+### Ausrüstung aus poe.ninja / Path of Building 2
+
+1. Build auswählen und im Equipment-Bereich **Ausrüstung aus poe.ninja / PoB2
+   übernehmen** aufklappen. Optional den Charakterlink pro Build in diesem Browser
+   speichern, um die Quelle zum Aktualisieren schnell wieder zu öffnen.
+2. Auf der poe.ninja-Charakterseite **Importcode für Path of Building** kopieren oder
+   einen Exportcode aus Path of Building 2 verwenden. Nicht die URL als Code einfügen.
+3. **Importvorschau anzeigen**, die betroffenen Slots prüfen und die Ausrüstung
+   übernehmen. Nicht unterstützte oder fehlende Slots werden nicht automatisch geleert.
+   Bei einem Wechsel von/zu einem Zweihandstab zeigt die Vorschau auch den verdrängten
+   Slot an. Wenn betroffene Slots seit der Vorschau geändert wurden, erneut prüfen.
+
+Der Code wird lokal verarbeitet; keine poe.ninja-Charakter-API und kein OpenAI-Aufruf
+für den Import. Der Export ist eine Momentaufnahme. Der getrennte Build-Guide-Link,
+GeForce-NOW-OCR und der bestehende Vergleich über die OpenAI Responses API bleiben
+unverändert.
+
 Ohne Docker:
 
 ```bash

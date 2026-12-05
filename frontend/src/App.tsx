@@ -1,5 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { analyzeBuild, BuildContext, BuildPreview, confirmBuild, deleteBuild, Equipment, equipEquipment, evaluateItem, EvaluateResponse, exportEquipmentFile, importEquipmentFile, loadActiveBuild, loadBuilds, loadEquipment, parseItem, recognizeItemImage, saveActiveBuild } from './api'
+import { applyPobEquipment } from "./api"
+import { PobEquipmentImport } from "./PobEquipmentImport"
 import { EquipmentItemDetails } from './EquipmentItemDetails'
 
 const slots = ['wand','focus','helmet','body_armour','gloves','boots','belt','ring_1','ring_2','amulet','charm_1','charm_2','charm_3']
@@ -46,6 +48,32 @@ export function App() {
   function finishEquipmentMutation(controller:AbortController) { if(mutationRequest.current===controller){mutationRequest.current=null;setMutatingEquipment(false)} }
   async function compare(event: FormEvent) { event.preventDefault(); if(!buildId)return; request.current?.abort(); const controller=new AbortController(); const original=rawText; const submittedBuild=buildId; request.current=controller; setLoading(true); setMessage(null); setResult(null); setManualSuggestion(null); try { let preflight=await parseItem(original,controller.signal); if(request.current!==controller)return; if(preflight.auto_format_status==='ambiguous'){setManualSuggestion(preflight.line_break_suggestion?.suggested_text??null);setMessage('Der Itemtext ist mehrdeutig. Bitte den Vorschlag prüfen oder Zeilenumbrüche manuell ergänzen.');return} const formatted=preflight.auto_format_status==='safe'&&preflight.line_break_suggestion?preflight.line_break_suggestion.suggested_text:original; if(formatted!==original){setRawText(formatted);setFormatNotice('Sichere Zeilenumbrüche wurden automatisch eingefügt.')} const targetSlot=candidateTargetSlot(preflight.item.item_class ?? formatted.match(/^Item Class:[ \t]*(.+)$/m)?.[1]?.trim() ?? null,''); if(!targetSlot){setMessage(preflight.item.item_class?`Die Item Class ${preflight.item.item_class} wird nicht als Equipment-Slot unterstützt.`:'Die Item Class konnte nicht erkannt werden. Bitte prüfe den Itemtext.');return} const value=await evaluateItem(formatted,controller.signal,targetSlot,submittedBuild); if(request.current===controller&&buildId===submittedBuild)setResult(value) } catch(e) { if(!controller.signal.aborted&&request.current===controller)setMessage(e instanceof Error?e.message:String(e)) } finally { if(request.current===controller)setLoading(false) } }
   async function importFile(file?:File) { const requestBuild=buildId;if(!file||!requestBuild)return; const controller=beginEquipmentMutation(); if(!controller)return; let resync=false; try { const imported=await importEquipmentFile(requestBuild,file,controller.signal); if(mutationRequest.current!==controller||buildId!==requestBuild)return; setEquipment(imported); setEquipmentError(null); invalidate(); const occupied=Object.values(imported.slots).filter(Boolean).length; setMessage(`Komplettes Equipment importiert: ${occupied} von ${slots.length} Slots belegt.`) } catch(e) { if(!controller.signal.aborted&&mutationRequest.current===controller&&buildId===requestBuild){resync=true;setMessage(String(e))} } finally { finishEquipmentMutation(controller); if(resync)void refreshEquipment() } }
+  async function applyPob(code: string, revision: string): Promise<boolean> {
+    const target = buildId
+    if (!target) return false
+    const controller = beginEquipmentMutation()
+    if (!controller) return false
+    setMessage(null)
+    let resync = false
+    try {
+      const saved = await applyPobEquipment(target, code, revision, controller.signal)
+      if (mutationRequest.current !== controller || controller.signal.aborted) return false
+      setEquipment(saved)
+      setEquipmentError(null)
+      invalidate()
+      setMessage('PoB2-Ausrüstung für den aktiven Build übernommen.')
+      return true
+    } catch (error) {
+      if (mutationRequest.current === controller && !controller.signal.aborted) {
+        resync = true
+        setMessage(error instanceof Error ? error.message : String(error))
+      }
+      return false
+    } finally {
+      finishEquipmentMutation(controller)
+      if (resync) void refreshEquipment(target)
+    }
+  }
   async function equipCandidate() { const requestBuild=buildId;if(!result?.evaluation||!requestBuild)return; const controller=beginEquipmentMutation(); if(!controller)return; const candidate=result; let resync=false; setMessage(null); try { const nextEquipment=await equipEquipment(requestBuild,candidate.parse.item.raw_text,candidate.target_slot,controller.signal); if(mutationRequest.current!==controller||buildId!==requestBuild)return; setEquipment(nextEquipment); setEquipmentError(null); setResult(null); setMessage(`Candidate wurde in ${(candidate.target_slots??[candidate.target_slot]).join(' + ')} ausgerüstet. Das vorherige Equipment dieser Slots ist nicht mehr ausgerüstet.`) } catch(e) { if(!controller.signal.aborted&&mutationRequest.current===controller&&buildId===requestBuild){resync=true;setMessage(e instanceof Error?e.message:String(e))} } finally { finishEquipmentMutation(controller); if(resync)void refreshEquipment() } }
   async function download() { if(!buildId)return;try { const data=await exportEquipmentFile(buildId); const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})); const a=document.createElement('a');a.href=url;a.download='poe2-equipment-v3.json';a.click();URL.revokeObjectURL(url) } catch(e) { setMessage(String(e)) } }
   async function persistActiveBuild(value:string):Promise<boolean>{if(mutationRequest.current)return false;activeBuildRevision.current+=1;const revision=activeBuildRevision.current;activeBuildRequest.current?.abort();const controller=new AbortController();activeBuildRequest.current=controller;setBuildId(value);invalidate();try{await saveActiveBuild(value,controller.signal);return activeBuildRevision.current===revision&&!controller.signal.aborted}catch(e){if(activeBuildRevision.current===revision&&!controller.signal.aborted)setMessage(e instanceof Error?e.message:String(e));return false}finally{if(activeBuildRequest.current===controller)activeBuildRequest.current=null}}
@@ -129,6 +157,7 @@ export function App() {
               {['charm_1','charm_2','charm_3'].map(equipmentSlot=>{const entry=equipment.slots[equipmentSlot];const available=(equipment.available_charm_slots??['charm_1']).includes(equipmentSlot);const content=<><div className="ring-card-choice"><span className="equipment-slot-label">{slotLabels[equipmentSlot]}<small>{available?'automatisch':'gesperrt'}</small></span>{entry?<><strong>{entry.item.name??entry.item.base_type??'Unbenanntes Item'}</strong><span className="equipment-base">{entry.item.base_type??entry.item.item_class??'Unbekannte Basis'}</span><span className={`rarity rarity-${(entry.item.rarity??'normal').toLowerCase()}`}>{entry.item.rarity??'Normal'}</span>{!available&&<span className="equipment-empty">Legacy-Slot – aktueller Gürtel schaltet ihn nicht frei</span>}</>:available?<span className="equipment-empty">Nicht ausgerüstet</span>:<span className="equipment-empty">Durch aktuellen Gürtel gesperrt</span>}</div></>;return entry?<EquipmentItemDetails key={equipmentSlot} item={entry.item} className={!available?'is-blocked':''}>{content}</EquipmentItemDetails>:<div key={equipmentSlot} className={`equipment-card ${!available?'is-blocked':''}`}>{content}</div>})}
             </div></fieldset>
           </>}
+          {buildId && <PobEquipmentImport key={buildId} buildId={buildId} disabled={mutatingEquipment || equipmentLoading || !!equipmentError} slotLabels={slotLabels} onApply={applyPob} />}
           <div className="equipment-file-actions"><label className={`file-button ${mutatingEquipment?'is-disabled':''}`}>Equipment importieren<input aria-label="Equipment-Datei importieren" disabled={mutatingEquipment||!buildId} type="file" accept="application/json,.json" onChange={e=>{void importFile(e.currentTarget.files?.[0]);e.currentTarget.value='' }}/></label><button className="text-button" type="button" disabled={!buildId} onClick={()=>void download()}>Equipment exportieren</button></div>
         </section>
       </aside>

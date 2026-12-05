@@ -1,6 +1,9 @@
+import base64
 import json
+import zlib
 from collections.abc import Iterator
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 import httpx
 import pytest
@@ -451,3 +454,64 @@ def test_bulk_import_parser_never_silently_autoformats_collapsed_input() -> None
     )
     with pytest.raises(ValueError, match="incomplete_item"):
         parse_equipment(collapsed)
+
+
+@pytest.mark.anyio
+async def test_pob_preview_apply_and_conflict(isolated_db) -> None:
+    raw = json.loads((ROOT / "docs/poe2-current-equipment.seed.json").read_text())
+    ring1 = raw["equipment_raw_text"]["ring_1"]
+    ring2 = raw["equipment_raw_text"]["ring_2"]
+    xml = (
+        '<PathOfBuilding2><Items activeItemSet="1">'
+        f'<Item id="3">{escape(ring1)}</Item>'
+        '<ItemSet id="1"><Slot name="Ring 1" itemId="3"/>'
+        '<Slot name="Jewel 1" itemId="3"/></ItemSet></Items></PathOfBuilding2>'
+    )
+    code = base64.urlsafe_b64encode(zlib.compress(xml.encode())).decode().rstrip("=")
+    base = f"/api/builds/{DEFAULT_BUILD_ID}/equipment"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        before = (await client.put(f"{base}/ring_2", json={"raw_text": ring2})).json()
+        preview = await client.post(f"{base}/pob/preview", json={"code": code})
+        assert preview.status_code == 200
+        proposal = preview.json()
+        assert [x["slot"] for x in proposal["changes"]] == ["ring_1"]
+        assert proposal["warnings"] == ["Jewel 1: Slot wird von der App nicht unterstützt."]
+        assert (await client.get(base)).json()["slots"]["ring_1"] is None
+        await client.put(f"{base}/ring_1", json={"raw_text": ring2})
+        response = await client.post(f"{base}/pob", json={
+            "code": code, "revision": proposal["revision"],
+        })
+        assert response.status_code == 409
+        fresh = await client.post(f"{base}/pob/preview", json={"code": code})
+        applied = await client.post(f"{base}/pob", json={
+            "code": code, "revision": fresh.json()["revision"],
+        })
+        assert applied.status_code == 200
+        assert applied.json()["slots"]["ring_1"]["item"]["raw_text"].strip() == ring1.strip()
+        assert applied.json()["slots"]["ring_2"]["id"] == before["id"]
+
+
+@pytest.mark.anyio
+async def test_pob_staff_preview_marks_focus_for_removal(isolated_db, monkeypatch) -> None:
+    raw = json.loads((ROOT / "docs/poe2-current-equipment.seed.json").read_text())
+    focus = raw["equipment_raw_text"]["focus"]
+    monkeypatch.setattr(routes, "parse_pob_equipment", lambda _: ({"wand": STAFF}, []))
+    base = f"/api/builds/{DEFAULT_BUILD_ID}/equipment"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        assert (await client.put(f"{base}/focus", json={"raw_text": focus})).status_code == 200
+        response = await client.post(f"{base}/pob/preview", json={"code": "fixture"})
+        assert response.status_code == 200
+        payload = response.json()
+        changes = {item["slot"]: item for item in payload["changes"]}
+        assert changes["focus"]["current_name"]
+        assert changes["focus"]["item_name"] is None
+        result = await client.post(f"{base}/pob", json={
+            "code": "fixture", "revision": payload["revision"],
+        })
+        assert result.status_code == 200
+        assert result.json()["slots"]["focus"] is None
+        assert result.json()["slots"]["wand"]["item"]["item_class"] == "Staves"

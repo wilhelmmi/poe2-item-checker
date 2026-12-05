@@ -223,3 +223,9 @@ code, pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.pob-import p, .pob-import li { font-size: .85rem; overflow-wrap: anywhere; }
+.pob-import label { display: block; margin-top: .65rem; }
+.pob-import input, .pob-import textarea { width: 100%; }
+.pob-import .pob-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.pob-import .pob-actions button { width: auto; }
