@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react'
 import { analyzeBuild, BuildContext, BuildPreview, confirmBuild, deleteBuild, Equipment, equipEquipment, evaluateItem, EvaluateResponse, exportEquipmentFile, importEquipmentFile, loadActiveBuild, loadBuilds, loadEquipment, parseItem, recognizeItemImage, saveActiveBuild } from './api'
 import { applyPobEquipment } from "./api"
 import { PobEquipmentImport } from "./PobEquipmentImport"
+import { UpgradePlanner } from "./UpgradePlanner"
 import { EquipmentItemDetails } from './EquipmentItemDetails'
 
 const slots = ['wand','focus','helmet','body_armour','gloves','boots','belt','ring_1','ring_2','amulet','charm_1','charm_2','charm_3']
@@ -82,6 +83,9 @@ export function App() {
   async function removeActiveBuild(){if(!activeBuild||deletingBuild||mutationRequest.current)return;if(!window.confirm(`Build „${activeBuild.name}“ wirklich löschen?`))return;activeBuildRevision.current+=1;const revision=activeBuildRevision.current;activeBuildRequest.current?.abort();const controller=new AbortController();activeBuildRequest.current=controller;setDeletingBuild(true);setMessage(null);try{const deleted=await deleteBuild(activeBuild.build_id,controller.signal);if(activeBuildRevision.current!==revision||controller.signal.aborted)return;setBuilds(current=>current.filter(build=>build.build_id!==deleted.deleted_build_id));setBuildId(deleted.active_build_id);invalidate();setMessage(`Build „${activeBuild.name}“ wurde gelöscht.`)}catch(e){if(activeBuildRevision.current!==revision||controller.signal.aborted)return;const reason=e instanceof Error?e.message:String(e);try{const [freshBuilds,freshActive]=await Promise.all([loadBuilds(),loadActiveBuild(controller.signal)]);if(activeBuildRevision.current!==revision||controller.signal.aborted)return;setBuilds(freshBuilds);const fallback=freshBuilds.find(build=>build.build_id===freshActive)??freshBuilds[0];setBuildId(fallback?.build_id??null);invalidate();setMessage(`${reason} Der Buildstatus wurde neu geladen.`)}catch{if(activeBuildRevision.current===revision&&!controller.signal.aborted)setMessage(`${reason} Der Buildstatus konnte nicht neu geladen werden.`)}}finally{if(activeBuildRequest.current===controller)activeBuildRequest.current=null;setDeletingBuild(false)}}
   const recommendation = result?.evaluation?.recommendation
   const activeBuild = builds.find(b=>b.build_id===buildId)
+  const plannerRevision = equipment
+    ? JSON.stringify(slots.map(slot => equipment.slots[slot]?.id ?? null))
+    : null
   const staffEquipped=equipment?.slots?.wand?.item.item_class==='Staves'
   const impactEntries = result?.evaluation ? [
     ['Damage', result.evaluation.impacts.damage], ['Defensive', result.evaluation.impacts.defensive],
@@ -125,6 +129,10 @@ export function App() {
             <div className="result-footer"><button className="primary-action" type="button" disabled={mutatingEquipment} onClick={()=>void equipCandidate()}>{mutatingEquipment?'Equipment wird geändert …':'Candidate ausrüsten'}</button><span>Provider: {result.provider} · Modell: {result.model}</span></div>
           </>}<p className="disclaimer">{result.disclaimer}</p>
         </section>}
+
+        {buildId && plannerRevision !== null &&
+          <UpgradePlanner key={buildId} buildId={buildId} equipmentRevision={plannerRevision} />
+        }
       </div>
 
       <aside className="sidebar" aria-label="Build und Equipment">
@@ -162,6 +170,6 @@ export function App() {
         </section>
       </aside>
     </main>
-    <footer><span>PoE 2 Item Checker</span><span>Keine Markt- oder Trade-Bewertung</span></footer>
+    <footer><span>PoE 2 Item Checker</span><span>Keine automatischen Käufe oder Marktpreise</span></footer>
   </div>
 }
