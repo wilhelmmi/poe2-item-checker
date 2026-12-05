@@ -132,3 +132,23 @@ class StructuredEquipmentImport(StrictModel):
 
 
 EquipmentImportData = EquipmentImport | EquipmentExport | StructuredEquipmentImport
+
+
+class PobPreviewRequest(StrictModel):
+    code: str = Field(min_length=1, max_length=800_000)
+
+
+class PobApplyRequest(PobPreviewRequest):
+    revision: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class PobChange(StrictModel):
+    slot: Slot
+    current_name: str | None
+    item_name: str | None
+
+
+class PobPreview(StrictModel):
+    revision: str
+    changes: list[PobChange]
+    warnings: list[str]

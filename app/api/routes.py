@@ -1,3 +1,5 @@
+import hashlib
+import json
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -22,7 +24,10 @@ from app.builds.service import (canonicalize_source_url, confirm_preview, create
                                 row_context, set_active)
 from app.db.session import SessionLocal
 from app.db.models import CharacterProfile, EquipmentSlot, Item
+from app.equipment.pob import parse_pob_equipment
 from app.equipment.service import (
+    apply_import_items,
+    validate_import_items,
     SLOT_CLASSES,
     equipment_response,
     export_equipment,
@@ -53,6 +58,10 @@ from app.schemas.management import (
     EquipmentEquip,
     EquipmentResponse,
     ProfileData,
+    PobApplyRequest,
+    PobChange,
+    PobPreview,
+    PobPreviewRequest,
     Slot,
 )
 
@@ -226,6 +235,70 @@ async def import_equipment_seed(
             status_code=422,
             detail={"code": code, "message": messages.get(code, "Der Equipmentimport ist ungültig.")},
         ) from exc
+
+
+def _pob_preview(
+    db: Session, build_id: str, code: str
+) -> tuple[PobPreview, dict[Slot, ParsedItem]]:
+    require_build(db, build_id)
+    try:
+        raw, warnings = parse_pob_equipment(code)
+    except ValueError as exc:
+        raise HTTPException(422, detail={"code": "invalid_pob", "message": str(exc)}) from exc
+    try:
+        parsed = validate_import_items(raw)
+    except ValueError as exc:
+        raise HTTPException(422, detail={
+            "code": str(exc), "message": "Der PoB2-Export enthält eine nicht kompatible Slot-Kombination.",
+        }) from exc
+
+    current = equipment_response(db, build_id).slots
+    affected: dict[Slot, ParsedItem | None] = dict(parsed)
+    if "wand" in parsed and parsed["wand"].item_class == "Staves":
+        if current["focus"]:
+            affected["focus"] = None
+    elif "focus" in parsed and "wand" not in parsed:
+        wand = current["wand"]
+        if wand and wand.item.item_class == "Staves":
+            affected["wand"] = None
+
+    def display(item: ParsedItem | None) -> str | None:
+        return (item.name or item.base_type or item.item_class or "Unbenannt") if item else None
+
+    changes = [
+        PobChange(slot=slot, current_name=display(current[slot].item if current[slot] else None),
+                  item_name=display(item))
+        for slot, item in affected.items()
+    ]
+    token = json.dumps([
+        build_id, raw, [(slot, current[slot].id if current[slot] else None) for slot in affected]
+    ], sort_keys=True, ensure_ascii=True)
+    revision = hashlib.sha256(token.encode()).hexdigest()
+    return PobPreview(changes=changes, warnings=warnings, revision=revision), parsed
+
+
+@router.post("/builds/{build_id}/equipment/pob/preview", response_model=PobPreview)
+async def preview_pob_equipment(
+    build_id: str, data: PobPreviewRequest, db: Session = Depends(database)
+) -> PobPreview:
+    preview, _ = _pob_preview(db, build_id, data.code)
+    return preview
+
+
+@router.post("/builds/{build_id}/equipment/pob", response_model=EquipmentResponse)
+async def apply_pob_equipment(
+    build_id: str, data: PobApplyRequest, db: Session = Depends(database)
+) -> EquipmentResponse:
+    preview, parsed = _pob_preview(db, build_id, data.code)
+    if preview.revision != data.revision:
+        raise HTTPException(409, detail={
+            "code": "pob_preview_stale",
+            "message": "Die Ausrüstung hat sich seit der Vorschau geändert. Bitte erneut prüfen.",
+        })
+    get_or_create_profile(db)
+    apply_import_items(db, parsed, build_id)
+    db.commit()
+    return equipment_response(db, build_id)
 
 
 @router.get("/builds/{build_id}/equipment/export", response_model=EquipmentExport)

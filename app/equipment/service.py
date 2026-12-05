@@ -253,12 +253,7 @@ def structured_equipment_text(data: StructuredEquipmentImport) -> dict[Slot, str
     return result
 
 
-def import_equipment(db: Session, data: EquipmentImportData, build_id: str = DEFAULT_BUILD_ID) -> EquipmentResponse:
-    raw_text = (
-        structured_equipment_text(data)
-        if isinstance(data, StructuredEquipmentImport)
-        else data.equipment_raw_text
-    )
+def validate_import_items(raw_text: dict[Slot, str | None]) -> dict[Slot, ParsedItem]:
     parsed = {
         slot: parse_import_item(slot, raw)
         for slot, raw in raw_text.items()
@@ -270,21 +265,16 @@ def import_equipment(db: Session, data: EquipmentImportData, build_id: str = DEF
         for slot, item in parsed.items()
     ):
         raise ValueError("item_slot_mismatch")
-    imported_staff = parsed.get("wand") and parsed["wand"].item_class == "Staves"
+    imported_staff = "wand" in parsed and parsed["wand"].item_class == "Staves"
     imported_focus = parsed.get("focus") is not None
     if imported_staff and imported_focus:
         raise ValueError("two_handed_slot_conflict")
-    profile = get_or_create_profile(db)
-    if isinstance(data, StructuredEquipmentImport):
-        pass
-    elif data.schema_version == 1:
-        profile.name = data.profile.name
-        profile.build_stage = data.profile.build_stage
-        for key, value in data.profile.character_sheet.model_dump().items():
-            setattr(profile, key, value)
-    else:
-        for key, value in data.profile.model_dump().items():
-            setattr(profile, key, value)
+    return parsed
+
+
+def apply_import_items(db: Session, parsed: dict[Slot, ParsedItem], build_id: str) -> None:
+    imported_staff = "wand" in parsed and parsed["wand"].item_class == "Staves"
+    imported_focus = "focus" in parsed
     for slot, item_data in parsed.items():
         item = store_item(db, item_data)
         row = db.get(EquipmentSlot, (1, build_id, slot))
@@ -307,6 +297,27 @@ def import_equipment(db: Session, data: EquipmentImportData, build_id: str = DEF
         wand_item = db.get(Item, wand_row.item_id) if wand_row and wand_row.item_id else None
         if wand_item is not None and item_schema(wand_item).item_class == "Staves":
             wand_row.item_id = None
+
+
+def import_equipment(db: Session, data: EquipmentImportData, build_id: str = DEFAULT_BUILD_ID) -> EquipmentResponse:
+    raw_text = (
+        structured_equipment_text(data)
+        if isinstance(data, StructuredEquipmentImport)
+        else data.equipment_raw_text
+    )
+    parsed = validate_import_items(raw_text)
+    profile = get_or_create_profile(db)
+    if isinstance(data, StructuredEquipmentImport):
+        pass
+    elif data.schema_version == 1:
+        profile.name = data.profile.name
+        profile.build_stage = data.profile.build_stage
+        for key, value in data.profile.character_sheet.model_dump().items():
+            setattr(profile, key, value)
+    else:
+        for key, value in data.profile.model_dump().items():
+            setattr(profile, key, value)
+    apply_import_items(db, parsed, build_id)
     if not isinstance(data, StructuredEquipmentImport) and data.schema_version in {2, 3}:
         for slot, raw in raw_text.items():
             if raw is None:

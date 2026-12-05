@@ -227,3 +227,30 @@ export async function exportEquipmentFile(buildId:string): Promise<EquipmentExpo
   }
   return data as EquipmentExport
 }
+
+export type PobPreview = {
+  revision: string
+  changes: { slot: string; current_name: string | null; item_name: string | null }[]
+  warnings: string[]
+}
+
+async function pobRequest<T>(buildId: string, suffix: string, data: object, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`/api/builds/${encodeURIComponent(buildId)}/equipment/pob${suffix}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal,
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as {detail?: {message?: string}} | null
+    throw new Error(body?.detail?.message || `PoB2-Import fehlgeschlagen (${response.status}).`)
+  }
+  return response.json() as Promise<T>
+}
+
+export function previewPobEquipment(buildId: string, code: string, signal?: AbortSignal): Promise<PobPreview> {
+  return pobRequest<PobPreview>(buildId, '/preview', {code}, signal)
+}
+
+export async function applyPobEquipment(buildId: string, code: string, revision: string, signal?: AbortSignal): Promise<Equipment> {
+  const saved = await pobRequest<unknown>(buildId, '', {code, revision}, signal)
+  if (!isEquipment(saved)) throw new Error('Der Server hat keine gültige Ausrüstung geliefert. Bitte neu laden.')
+  return saved
+}
