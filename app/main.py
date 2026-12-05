@@ -24,6 +24,14 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
                 }
             },
         )
+    if request.url.path.endswith("/upgrade-plan"):
+        return JSONResponse(
+            status_code=422,
+            content={"detail": {
+                "code": "invalid_upgrade_plan",
+                "message": "Bitte Budget, Zielslot und die Angebotspreise prüfen.",
+            }},
+        )
     return JSONResponse(status_code=422, content={"detail": jsonable_encoder(exc.errors())})
 
 

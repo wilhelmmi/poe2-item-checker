@@ -33,6 +33,25 @@ describe('API-only comparison', () => {
     expect(screen.getByRole('group',{name:'Ringe'})).toBeTruthy();expect(screen.getByRole('group',{name:'Charms'})).toBeTruthy()
     expect(screen.queryByLabelText('Equipment-Slot')).toBeNull();expect(screen.queryByText('Slot speichern')).toBeNull()
   })
+  it('uses the active build in the planner and only requests advice after submit', async () => {
+    const plan = {
+      priorities:[{slot:'ring_2',reason:'Leben zuerst absichern.',must_keep:['Kältewiderstand'],search_filters:['Maximales Leben'],nice_to_have:[]}],
+      missing_data:[],offer_result:null,
+    }
+    const fetchMock=vi.fn((input:RequestInfo|URL,_init?:RequestInit)=>input==='/api/builds'
+      ?response([build]):String(input).endsWith('/equipment')?response(emptyEquipment())
+      :String(input).endsWith('/upgrade-plan')?response(plan):response({build_id:build.build_id}))
+    vi.stubGlobal('fetch',fetchMock)
+    render(<App/>)
+    await screen.findByRole('heading',{name:'Upgrade-Planer'})
+    expect(fetchMock.mock.calls.some(([input])=>String(input).endsWith('/upgrade-plan'))).toBe(false)
+    fireEvent.change(screen.getByLabelText('Budget'),{target:{value:'20'}})
+    fireEvent.click(screen.getByRole('button',{name:'Upgrade-Plan erstellen'}))
+    expect(await screen.findByText('Leben zuerst absichern.')).toBeTruthy()
+    const call=fetchMock.mock.calls.find(([input])=>String(input).endsWith('/upgrade-plan'))
+    expect(call?.[0]).toBe(`/api/builds/${build.build_id}/upgrade-plan`)
+    expect(JSON.parse(call?.[1]?.body as string)).toMatchObject({budget:20,currency:'exalted'})
+  })
   it('reviews a linked build with citations before confirming and activating it', async () => {
     const custom={...build,build_id:'custom-abc-v1',version:1,name:'Imported Chaos Build',author:'Guide Author'}
     const preview={preview_id:'preview-1',source_url:'https://guide.example/build',provider:'openai',model:'test',expires_at:'2099-01-01T00:00:00Z',citations:[{url:'https://guide.example/build',title:'Original guide'}],analysis:{name:custom.name,author:custom.author,source_variant:'Endgame',archetype:'Chaos DoT',core_skills:['Essence Drain'],offensive_priorities:['Chaos Damage'],defensive_priorities:['Energy Shield'],item_priorities:['Chaos skill levels'],low_value_stats:['Accuracy'],constraints:['Mana sustain'],uncertainties:['Exact breakpoint']}}
@@ -113,7 +132,7 @@ describe('API-only comparison', () => {
     const custom={...build,build_id:'custom-delete-v1',name:'Delete Me'};let resolveSave:(value:Response)=>void=()=>undefined;const pendingSave=new Promise<Response>(resolve=>{resolveSave=resolve});vi.stubGlobal('confirm',vi.fn(()=>true))
     const fetchMock=vi.fn((input:RequestInfo|URL,init?:RequestInit)=>input==='/api/builds'?response([build,custom]):input==='/api/builds/active'&&init?.method==='PUT'?pendingSave:input==='/api/builds/active'?response({build_id:build.build_id}):String(input).endsWith('/equipment')?response(emptyEquipment()):init?.method==='DELETE'?response({deleted_build_id:custom.build_id,active_build_id:build.build_id}):response({}))
     vi.stubGlobal('fetch',fetchMock);render(<App/>);await screen.findByText(/Quelle und Variante/);fireEvent.change(screen.getByLabelText('Aktiver Build'),{target:{value:custom.build_id}});await screen.findByRole('button',{name:'Build löschen'});fireEvent.click(screen.getByRole('button',{name:'Build löschen'}));expect(await screen.findByText(/wurde gelöscht/)).toBeTruthy()
-    resolveSave(new Response(JSON.stringify({build_id:custom.build_id}),{status:200,headers:{'Content-Type':'application/json'}}));await waitFor(()=>expect((screen.getByLabelText('Aktiver Build') as HTMLSelectElement).value).toBe(build.build_id));expect(screen.queryByText(/gespeichert/)).toBeNull()
+    resolveSave(new Response(JSON.stringify({build_id:custom.build_id}),{status:200,headers:{'Content-Type':'application/json'}}));await waitFor(()=>expect((screen.getByLabelText('Aktiver Build') as HTMLSelectElement).value).toBe(build.build_id));expect(screen.queryByText(/wurde gespeichert/)).toBeNull()
   })
   it.each([
     ['Wands','wand'],['Foci','focus'],['Helmets','helmet'],['Body Armours','body_armour'],

@@ -41,6 +41,7 @@ from app.equipment.service import (
     charm_slot_context,
 )
 
+from app.planner.routes import router as planner_router
 from app.parser.service import (
     BLOCKING_WARNING_CODES,
     parse_with_safe_auto_format,
@@ -66,6 +67,7 @@ from app.schemas.management import (
 )
 
 router = APIRouter(prefix="/api")
+router.include_router(planner_router)
 
 def _citation_key(url: str) -> tuple[str, str, int | None, str, str]:
     parsed = urlsplit(url)

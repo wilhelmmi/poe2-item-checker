@@ -1,7 +1,8 @@
 # PoE 2 Build Item Checker
 
-Die App beantwortet aktuell genau eine Frage: Ist ein eingefügter Item-Candidate für den
-gewählten Build besser als das Item, das im gewählten Zielslot ausgerüstet ist?
+Die App vergleicht neue Items mit deiner Ausrüstung im aktiven Build. Der
+Upgrade-Planer ergänzt die Frage: Welchen Slot solltest du als Nächstes verbessern,
+und welches deiner vorliegenden Angebote passt dazu?
 
 Die fachliche Empfehlung kommt ausschließlich vom konfigurierten OpenAI-Provider. Lokal
 bleiben Itemtext-Parsing, technische Slotvalidierung sowie Profil-/Equipment-Persistenz. Es
@@ -89,6 +90,26 @@ python3 -m venv .venv
 cd frontend && npm install && npm run dev
 ```
 
+## Upgrade-Planer
+
+1. Einen Build auswählen und die aktuelle Ausrüstung im Equipment-Bereich prüfen.
+2. Budget in Exalted oder Divine Orbs eingeben. Wenn bekannt, aktuelle
+   Gesamtresistenzen, Spirit und Attributgrenzen als Notiz ergänzen.
+3. **Upgrade-Plan erstellen**: Bis zu drei empfohlene Slots erscheinen in
+   Prioritätsreihenfolge. Der Plan trennt Werte, die du behalten musst, von
+   Suchfiltern und optionalen Verbesserungen. Fehlende Angaben werden benannt;
+   Summen werden nicht aus lückenhafter Ausrüstung abgeleitet.
+4. Optional einen Zielslot und bis zu drei konkrete Angebote mit Itemtext und
+   Einzelpreis in derselben Währung hinzufügen. Die Empfehlung gilt nur für diese
+   Angebote. Ist keines geeignet oder erschwinglich, wird kein Kauf empfohlen.
+
+Der Plan wird nur manuell ausgelöst und nutzt den vorhandenen OpenAI-Key. Es
+werden der relevante Build-/Ausrüstungskontext, deine Notiz und die eingegebenen
+Itemtexte ausgewertet. Es gibt keine automatische Handelssuche, keine geschätzten
+Marktpreise und keinen automatischen Kauf. Nach einem Ausrüstungswechsel den Plan
+neu berechnen. Es gibt keine neue Datenbankmigration und keine neuen
+Docker-Variablen.
+
 ## Aktiver API-Vertrag
 
 ### Eigene Builds aus Links
@@ -174,6 +195,4 @@ cd frontend && npm test -- --run && npm run build
 
 ## Roadmap
 
-Nach einem stabilen Candidate-vs-Equipped-Vergleich folgt ein separater API-basierter
-Crafting-Check, der beurteilt, ob sich das Craften eines Items lohnt. Ein Marktwert- oder
-Trade-Check ist nicht vorgesehen.
+Ein separater Crafting- oder Marktwert-Check ist nicht Teil dieses Releases.

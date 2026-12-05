@@ -1,0 +1,28 @@
+.upgrade-planner { min-width: 0; }
+.upgrade-planner-controls { display: grid; gap: .85rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.upgrade-budget { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.upgrade-offers-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .7rem; }
+.upgrade-offers-title h3 { margin: .55rem 0 .28rem; }
+.upgrade-offers-title span, .upgrade-disclaimer, .upgrade-budget-note { color: var(--muted); font-size: .79rem; line-height: 1.5; }
+.upgrade-disclaimer { margin: 0; }
+.upgrade-offer { display: grid; gap: .65rem; min-width: 0; margin: 0; padding: .8rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.upgrade-offer legend { padding: 0 .32rem; color: var(--gold); font-size: .78rem; font-weight: 650; }
+.upgrade-offer textarea { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.upgrade-price { max-width: 16rem; }
+.upgrade-offer-actions, .upgrade-actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.upgrade-result { border-top: 1px solid var(--border); margin-top: 1.35rem; padding-top: .5rem; overflow-wrap: anywhere; }
+.upgrade-result h3 { margin-top: 1rem; }
+.upgrade-priorities, .upgrade-offer-result > ul { display: grid; gap: .65rem; margin: 0 0 .9rem; padding: 0; list-style: none; }
+.upgrade-priority, .upgrade-offer-result > ul > li { padding: .8rem .9rem; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.upgrade-priority h4 { margin: 0 0 .38rem; }
+.upgrade-priority p, .upgrade-offer-result li p { margin: .36rem 0; line-height: 1.45; }
+.upgrade-priority-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .6rem; }
+.upgrade-plan-list { margin-top: .5rem; line-height: 1.42; font-size: .85rem; }
+.upgrade-plan-list > ul { margin: .3rem 0 0; padding-left: 1.15rem; }
+.upgrade-plan-list strong { color: var(--gold-bright); }
+.upgrade-verdict { display: inline-block; border: 1px solid currentColor; border-radius: 999px; padding: .08rem .4rem; font-size: .72rem; white-space: nowrap; }
+.upgrade-verdict-buy { color: var(--green); }
+.upgrade-verdict-maybe { color: var(--amber); }
+.upgrade-verdict-skip { color: var(--red); }
+.upgrade-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+@media (max-width: 420px) { .upgrade-budget { grid-template-columns: 1fr; } }
