@@ -236,3 +236,53 @@ Server direkt an `127.0.0.1:8080` binden und Uvicorn mit
 `--no-access-log --no-proxy-headers` starten.
 Mit `POE2_AI_PROVIDER=api_key` stellst du den vorherigen Betrieb wieder her;
 dann kannst du bei Bedarf auch die bisherige LAN-Bindung wieder setzen.
+
+### Optional: feste Adresse im Heimnetz mit HTTPS
+
+Der tägliche Zugriff kann über einen separaten, passwortgeschützten Caddy-Stack
+laufen. Die App bleibt für **Anmeldung, Erneuerung und Trennen** des ChatGPT-Kontos
+zusätzlich per SSH-Tunnel erreichbar. Eine bestehende Freigabe und das Datenvolume
+des PoE-Stacks bleiben dabei unverändert. Kein Port 80/443 und keine
+Portweiterleitung, kein öffentlicher Tunnel und kein zusätzlicher Zugriff auf die Datenbank.
+
+1. Lass den PoE-Stack unverändert im Abo-Modus mit Loopback-Portbindung laufen.
+   Prüfe in Portainer die private Host-IP, das lokale Subnetz, den
+   Container-Namen der App und das Netzwerk. Bei einem abweichenden Namen
+   des PoE-Stacks müssen Netzwerkname und Upstream entsprechend gesetzt sein.
+2. Erzeuge für den Browser-Login ein eigenes starkes Kennwort. Erstelle den
+   bcrypt-Hash interaktiv auf einem Rechner mit Docker:
+   ```sh
+   docker run --rm -it caddy:2.11.9-alpine caddy hash-password
+   ```
+   Trage nur den Hash in der Stackvariable ein; weder Kennwort noch Hash gehören ins Git-Repo.
+3. Lege in Portainer einen **separaten** Git-Stack, z. B. `poe2-checker-lan`,
+   auf demselben lokalen Docker-Endpunkt an. Setze den Compose-Pfad auf
+   `compose.lan.yaml` und setze folgende Stackvariablen:
+   - `POE2_LAN_ADDRESS`: die private IP (oder ein bereits im LAN auflösbarer Name).
+   - `POE2_LAN_BIND_IP`: die private IP des Docker-Hosts, **nicht** `0.0.0.0`.
+   - `POE2_LAN_CIDR`: nur das eigene Heimnetz, z. B. `192.168.1.0/24`.
+   - `POE2_LAN_PASSWORD_HASH`: bcrypt-Hash aus Schritt 2.
+   - Optional `POE2_LAN_PORT` (Standard `8443`), `POE2_LAN_USER` (Standard `poe`),
+     `POE2_LAN_APP_NETWORK` und `POE2_LAN_UPSTREAM` für abweichende Stacknamen.
+4. Über einen bereits verifizierten Zugang zum Docker-Host ausschließlich
+   das **öffentliche** Zertifikat exportieren (nie den privaten Schlüssel):
+   ```sh
+   docker cp poe2-checker-lan-lan-1:/data/caddy/pki/authorities/local/root.crt ./poe-checker-ca.crt
+   openssl x509 -in poe-checker-ca.crt -noout -fingerprint -sha256
+   ```
+   Das Zertifikat über einen vertrauenswürdigen Weg auf den Browser-Rechner
+   übertragen, den Fingerabdruck prüfen und es nur im gewünschten Browserprofil
+   oder auf dem gewünschten Gerät als vertrauenswürdig importieren. Nicht die
+   Zertifikatsprüfung umgehen. Die Caddy-Datenvolume enthält den privaten
+   CA-Schlüssel und muss vertraulich bleiben.
+5. Die **eigene** HTTPS-Adresse öffnen, z. B. `https://192.168.1.20:8443`, und
+   mit dem separaten Browser-Login anmelden. Normale KI-Bewertungen nutzen
+   die gespeicherte ChatGPT-Freigabe serverseitig. Wenn diese später neu
+   erteilt werden muss, vorübergehend den bekannten SSH-Tunnel für
+   `http://127.0.0.1:8080` verwenden.
+
+Der zusätzliche Stack veröffentlicht ausschließlich den gewählten TLS-Port auf
+der privaten IP und beschränkt ihn auf das angegebene Subnetz. Hänge keine fremden
+Container an das gemeinsame Netzwerk. Für einen Rückbau nur den LAN-Stack
+entfernen und den separat importierten CA-Vertrauensanker löschen; der PoE-Stack,
+seine Builds und die bisherige SSH-Adresse bleiben bestehen.
