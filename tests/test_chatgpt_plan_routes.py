@@ -70,7 +70,7 @@ def test_only_loopback_origin_can_change_state_or_call_ai(local_plan):
 def test_callback_drops_duplicate_params_and_validates_cancel_state(local_plan):
     client = TestClient(app, base_url=ORIGIN, follow_redirects=False)
     reply = client.get(PREFIX + "/callback?state=a&state=b&code=c")
-    assert reply.headers["location"] == "/?chatgpt=failed"
+    assert reply.headers["location"] == "/?chatgpt=failed&chatgpt_reason=callback"
     local_plan.complete.assert_not_awaited()
     reply = client.get(PREFIX + "/callback?error=access_denied&state=synthetic")
     local_plan.cancel.assert_called_once_with("synthetic")
@@ -194,3 +194,16 @@ def test_item_and_upgrade_endpoints_with_streamed_plan_response(local_plan, monk
         assert calls == ["EvaluationResult", "UpgradePlan"]
     finally:
         engine.dispose()
+
+
+def test_callback_shows_safe_error_code_only(local_plan, caplog):
+    from app.core.chatgpt_plan import ChatGPTPlanError
+
+    local_plan.complete.side_effect = ChatGPTPlanError(
+        "chatgpt_invalid_oauth", "private-error-detail", phase="token-code-rejected"
+    )
+    client = TestClient(app, base_url=ORIGIN, follow_redirects=False)
+    response = client.get(PREFIX + "/callback?state=synthetic&code=sensitive-code")
+    assert response.headers["location"] == "/?chatgpt=failed&chatgpt_reason=token-code-rejected"
+    assert "private-error-detail" not in caplog.text
+    assert "sensitive-code" not in caplog.text

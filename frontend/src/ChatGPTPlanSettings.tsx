@@ -5,6 +5,13 @@ type PlanStatus = {
   connected: boolean
 }
 
+const failureReasons = new Set([
+  'callback', 'state', 'token-unreachable', 'token-response', 'token-code-rejected',
+  'token-client-rejected', 'token-rejected', 'token-fields', 'identity', 'identity-time',
+  'identity-nonce', 'key-service', 'signing-key', 'chatgpt_plan_not_granted',
+  'chatgpt_storage_error', 'chatgpt_busy', 'chatgpt_auth_rate_limited',
+])
+
 const notices: Record<string, string> = {
   connected: 'ChatGPT wurde verbunden.',
   disconnected: 'ChatGPT wurde getrennt.',
@@ -20,8 +27,12 @@ export function ChatGPTPlanSettings() {
     const url = new URL(window.location.href)
     const result = url.searchParams.get('chatgpt')
     if (result !== null) {
-      setNotice(Object.prototype.hasOwnProperty.call(notices, result) ? notices[result] : '')
+      const message = Object.prototype.hasOwnProperty.call(notices, result) ? notices[result] : ''
+      const reason = url.searchParams.get('chatgpt_reason')
+      setNotice(result === 'failed' && reason && failureReasons.has(reason)
+        ? `${message} Fehlercode: ${reason}.` : message)
       url.searchParams.delete('chatgpt')
+      url.searchParams.delete('chatgpt_reason')
       window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash)
     }
     const controller = new AbortController()
