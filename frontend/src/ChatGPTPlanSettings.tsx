@@ -66,12 +66,13 @@ export function ChatGPTPlanSettings() {
     return () => controller.abort()
   }, [])
 
+  const localSignIn = window.location.origin === 'http://127.0.0.1:8080'
   if (!status || status.mode === 'api_key') return null
   return <details className="ai-settings" open={expanded}
     onToggle={event => setExpanded(event.currentTarget.open)}>
     <summary>Einstellungen</summary>
     <section className="panel compact-panel ai-settings-panel" hidden={!expanded} aria-labelledby="chatgpt-plan-title">
-    <h2 id="chatgpt-plan-title">ChatGPT-Abo</h2>
+      <h2 id="chatgpt-plan-title">ChatGPT-Abo</h2>
     {notice && <p className="notice" role="status">{notice}</p>}
     {status.mode === 'configuration_error' ? (
       <p className="alert" role="alert">Setze in Portainer POE2_BIND_ADDRESS auf 127.0.0.1 und starte den Stack neu.</p>
@@ -81,11 +82,15 @@ export function ChatGPTPlanSettings() {
           'Verbinde dein ChatGPT-Konto für Item-Vergleiche und den Upgrade-Planer, ohne API-Key.'}
       </p>
       <p className="section-intro">Kein automatischer Wechsel zum API-Key. Nur die separate Webanalyse neuer Build-Links bleibt API-Key-basiert.</p>
-      <form method="post" action={status.connected ? '/api/chatgpt-plan/disconnect' : '/api/chatgpt-plan/start'}>
+      {!localSignIn && <p className="section-intro">
+        Anmelden, erneuern oder trennen geht nur über den SSH-Tunnel unter <code>http://127.0.0.1:8080</code>.
+        Für normale Bewertungen brauchst du hier keinen Tunnel.
+      </p>}
+      {localSignIn && <form method="post" action={status.connected ? '/api/chatgpt-plan/disconnect' : '/api/chatgpt-plan/start'}>
         {status.connected ? <button type="submit">ChatGPT trennen</button> :
           <button type="submit" className="primary-action" data-oai-siwc-button="">Continue with ChatGPT</button>}
-      </form>
-      {status.connected && <form method="post" action="/api/chatgpt-plan/start">
+      </form>}
+      {localSignIn && status.connected && <form method="post" action="/api/chatgpt-plan/start">
         <button type="submit">Verbindung erneuern</button>
       </form>}
       <p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">ChatGPT-Nutzung ansehen</a></p>

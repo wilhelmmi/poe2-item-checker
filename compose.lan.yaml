@@ -1,0 +1,32 @@
+# Optional companion stack. Keep compose.yaml and its existing data volume unchanged.
+services:
+  lan:
+    build:
+      context: .
+      dockerfile: deploy/lan/Dockerfile
+    environment:
+      POE2_LAN_ADDRESS: ${POE2_LAN_ADDRESS:?Set a private LAN IP or name}
+      POE2_LAN_CIDR: ${POE2_LAN_CIDR:?Set the local subnet CIDR}
+      POE2_LAN_PORT: ${POE2_LAN_PORT:-8443}
+      POE2_LAN_USER: ${POE2_LAN_USER:-poe}
+      POE2_LAN_PASSWORD_HASH: ${POE2_LAN_PASSWORD_HASH:?Set a Caddy bcrypt password hash}
+      POE2_LAN_UPSTREAM: ${POE2_LAN_UPSTREAM:-poe2-item-checker-app-1:8080}
+    ports:
+      - "${POE2_LAN_BIND_IP:?Set the private Docker host IP}:${POE2_LAN_PORT:-8443}:${POE2_LAN_PORT:-8443}/tcp"
+    networks:
+      - app-network
+    volumes:
+      - lan-caddy-data:/data
+      - lan-caddy-config:/config
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  app-network:
+    external: true
+    name: ${POE2_LAN_APP_NETWORK:-poe2-item-checker_default}
+
+volumes:
+  lan-caddy-data:
+  lan-caddy-config:

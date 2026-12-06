@@ -1,3 +1,4 @@
+// @vitest-environment-options {"url":"http://127.0.0.1:8080/"}
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 

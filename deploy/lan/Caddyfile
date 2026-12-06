@@ -1,0 +1,41 @@
+{
+	admin off
+	auto_https disable_redirects
+	skip_install_trust
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://{$POE2_LAN_ADDRESS}:{$POE2_LAN_PORT} {
+	tls internal
+
+	route {
+		@outside not remote_ip {$POE2_LAN_CIDR}
+		respond @outside "Local network only." 403
+
+		basic_auth bcrypt "PoE Checker" {
+			{$POE2_LAN_USER} {$POE2_LAN_PASSWORD_HASH}
+		}
+
+		# OAuth enrollment and renewal still use the original loopback origin.
+		@local_only {
+			path /api/chatgpt-plan /api/chatgpt-plan/*
+			not path /api/chatgpt-plan/status
+		}
+		respond @local_only "Open the checker over the local SSH tunnel to change the ChatGPT connection." 403
+
+		# Do not synthesize a trusted backend Origin for browser cross-origin writes.
+		@unsafe_write {
+			not method GET HEAD OPTIONS
+			not header Origin https://{$POE2_LAN_ADDRESS}:{$POE2_LAN_PORT}
+		}
+		respond @unsafe_write "Invalid request origin." 403
+
+		reverse_proxy {$POE2_LAN_UPSTREAM} {
+			header_up Host 127.0.0.1:8080
+			header_up Origin http://127.0.0.1:8080
+			header_up -Authorization
+		}
+	}
+}
