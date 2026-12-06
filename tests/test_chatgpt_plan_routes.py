@@ -37,7 +37,8 @@ def test_browser_connect_status_and_disconnect(local_plan):
     client = TestClient(app, base_url=ORIGIN, follow_redirects=False)
     status = client.get(PREFIX + "/status")
     assert status.json() == {"mode": "chatgpt_plan", "connected": False}
-    assert status.headers["referrer-policy"] == "same-origin"
+    assert status.headers["referrer-policy"] == "no-referrer"
+    assert client.get("/docs").headers["referrer-policy"] == "same-origin"
     start = client.post(PREFIX + "/start", headers={"Origin": ORIGIN})
     assert start.status_code == 303
     assert start.headers["location"].startswith("https://auth.openai.com/")
