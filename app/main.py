@@ -30,7 +30,7 @@ async def restrict_chatgpt_plan_to_local_browser(request: Request, call_next):
     if settings.poe2_ai_provider == "chatgpt_plan":
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
-        response.headers["Referrer-Policy"] = "no-referrer"
+        # Chromium suppresses Origin on a navigation POST with no-referrer.\n        # Keep Origin for forms while withholding the referrer cross-origin.\n        # OAuth redirects explicitly set no-referrer and must keep it.\n        response.headers.setdefault("Referrer-Policy", "same-origin")
     return response
 
 
