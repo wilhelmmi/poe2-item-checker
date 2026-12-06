@@ -97,7 +97,10 @@ export function App() {
     <header className="site-header">
       <div className="brand-mark" aria-hidden="true">II</div>
       <div><p className="eyebrow">Build Intelligence</p><h1>PoE 2 Item Checker</h1></div>
-      <p className="header-note">Fundierte Itemvergleiche für deinen aktiven Build</p>
+      <div className="header-actions">
+        <p className="header-note">Fundierte Itemvergleiche für deinen aktiven Build</p>
+        <ChatGPTPlanSettings />
+      </div>
     </header>
 
     <main className="workspace">
@@ -137,7 +140,6 @@ export function App() {
       </div>
 
       <aside className="sidebar" aria-label="Build und Equipment">
-        <ChatGPTPlanSettings />
         <section className="panel compact-panel"><div className="panel-heading"><div><p className="step-label">Kontext</p><h2>Aktiver Build</h2></div><span className="status-dot" title="Aktiv"/></div>
           <label>Aktiver Build<select aria-label="Aktiver Build" value={buildId??''} disabled={deletingBuild||mutatingEquipment} onChange={e=>void persistActiveBuild(e.target.value)}><option value="" disabled>{builds.length?'Build wählen':'Keine Builds vorhanden'}</option>{builds.map(b=><option key={b.build_id} value={b.build_id}>{b.name} · v{b.version}</option>)}</select></label>
           {!activeBuild&&<p className="equipment-help">Füge einen Build-Link hinzu, um Equipment zu verwalten und Items zu vergleichen.</p>}{activeBuild&&<div className="active-build-card"><strong>{activeBuild.name}</strong><span>{activeBuild.archetype}</span><a href={activeBuild.source_url} target="_blank" rel="noreferrer">Quelle und Variante: {activeBuild.source_variant}</a><button className="danger-button" type="button" disabled={deletingBuild||mutatingEquipment} onClick={()=>void removeActiveBuild()}>{deletingBuild?'Build wird gelöscht …':'Build löschen'}</button></div>}

@@ -229,3 +229,21 @@ code, pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .pob-import input, .pob-import textarea { width: 100%; }
 .pob-import .pob-actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .pob-import .pob-actions button { width: auto; }
+
+.header-actions { display: flex; align-items: center; justify-self: end; gap: .9rem; }
+.ai-settings { position: relative; }
+.ai-settings > summary { cursor: pointer; color: var(--muted); font-size: .82rem; }
+.ai-settings > summary:hover, .ai-settings[open] > summary { color: var(--text); }
+.ai-settings-panel { position: absolute; z-index: 20; right: 0; top: calc(100% + .55rem); width: min(25rem, calc(100vw - 2rem)); }
+.ai-settings-panel h2 { margin: 0 0 .7rem; }
+.ai-settings-panel form { display: inline-block; margin: .25rem .4rem .25rem 0; }
+.tunnel-help > summary { cursor: pointer; font-size: .84rem; }
+.tunnel-help p { margin: .6rem 0; font-size: .84rem; }
+.tunnel-help pre { overflow-x: auto; font-size: .76rem; padding: .6rem; }
+@media (max-width: 660px) {
+  .header-actions { grid-column: 2; justify-self: start; }
+  .ai-settings-panel { position: static; width: auto; margin-top: .5rem; }
+}
+@media (min-width: 661px) and (max-width: 850px) {
+  .header-actions .header-note { display: none; }
+}
