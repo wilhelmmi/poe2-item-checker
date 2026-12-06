@@ -12,6 +12,8 @@ const failureReasons = new Set([
   'chatgpt_storage_error', 'chatgpt_busy', 'chatgpt_auth_rate_limited',
 ])
 
+const tunnelCommand = 'ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 BENUTZER@DOCKER-HOST'
+
 const notices: Record<string, string> = {
   connected: 'ChatGPT wurde verbunden.',
   disconnected: 'ChatGPT wurde getrennt.',
@@ -23,12 +25,23 @@ const notices: Record<string, string> = {
 export function ChatGPTPlanSettings() {
   const [status, setStatus] = useState<PlanStatus | null>(null)
   const [notice, setNotice] = useState('')
+  const [expanded, setExpanded] = useState(false)
+  const [copyStatus, setCopyStatus] = useState('')
+  async function copyCommand() {
+    try {
+      await navigator.clipboard.writeText(tunnelCommand)
+      setCopyStatus('Befehl kopiert.')
+    } catch {
+      setCopyStatus('Bitte den Befehl markieren und manuell kopieren.')
+    }
+  }
   useEffect(() => {
     const url = new URL(window.location.href)
     const result = url.searchParams.get('chatgpt')
     if (result !== null) {
       const message = Object.prototype.hasOwnProperty.call(notices, result) ? notices[result] : ''
       const reason = url.searchParams.get('chatgpt_reason')
+      if (message) setExpanded(true)
       setNotice(result === 'failed' && reason && failureReasons.has(reason)
         ? `${message} Fehlercode: ${reason}.` : message)
       url.searchParams.delete('chatgpt')
@@ -54,10 +67,11 @@ export function ChatGPTPlanSettings() {
   }, [])
 
   if (!status || status.mode === 'api_key') return null
-  return <section className="panel compact-panel" aria-labelledby="chatgpt-plan-title">
-    <div className="panel-heading">
-      <div><p className="step-label">KI-Verbindung</p><h2 id="chatgpt-plan-title">ChatGPT-Abo</h2></div>
-    </div>
+  return <details className="ai-settings" open={expanded}
+    onToggle={event => setExpanded(event.currentTarget.open)}>
+    <summary>Einstellungen</summary>
+    <section className="panel compact-panel ai-settings-panel" hidden={!expanded} aria-labelledby="chatgpt-plan-title">
+    <h2 id="chatgpt-plan-title">ChatGPT-Abo</h2>
     {notice && <p className="notice" role="status">{notice}</p>}
     {status.mode === 'configuration_error' ? (
       <p className="alert" role="alert">Setze in Portainer POE2_BIND_ADDRESS auf 127.0.0.1 und starte den Stack neu.</p>
@@ -75,6 +89,14 @@ export function ChatGPTPlanSettings() {
         <button type="submit">Verbindung erneuern</button>
       </form>}
       <p><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noreferrer">ChatGPT-Nutzung ansehen</a></p>
+      <details className="tunnel-help">
+        <summary>SSH-Tunnel für einen separaten Docker-Host</summary>
+        <p>Ersetze BENUTZER und DOCKER-HOST. Führe den Befehl auf dem Rechner mit dem Browser aus und öffne danach <code>http://127.0.0.1:8080</code>.</p>
+        <pre><code>{tunnelCommand}</code></pre>
+        <button type="button" onClick={() => void copyCommand()}>Befehl kopieren</button>
+        {copyStatus && <p role="status">{copyStatus}</p>}
+      </details>
     </>}
-  </section>
+    </section>
+  </details>
 }
