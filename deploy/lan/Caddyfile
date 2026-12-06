@@ -1,5 +1,6 @@
 {
 	admin off
+	default_sni {$POE2_LAN_ADDRESS}
 	auto_https disable_redirects
 	skip_install_trust
 	servers {
