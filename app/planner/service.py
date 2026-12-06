@@ -188,6 +188,8 @@ async def make_upgrade_plan(
             max_output_tokens=provider.max_output_tokens, store=False,
         )
         result = UpgradePlan.model_validate(response.output_parsed)
+    except EvaluationProviderError:
+        raise
     except RateLimitError as exc:
         raise EvaluationProviderError(
             "provider_rate_limited", "Das OpenAI-Kontingent oder Ratenlimit ist erreicht.", 429

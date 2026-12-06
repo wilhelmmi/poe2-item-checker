@@ -4,6 +4,7 @@ import { applyPobEquipment } from "./api"
 import { PobEquipmentImport } from "./PobEquipmentImport"
 import { UpgradePlanner } from "./UpgradePlanner"
 import { EquipmentItemDetails } from './EquipmentItemDetails'
+import { ChatGPTPlanSettings } from './ChatGPTPlanSettings'
 
 const slots = ['wand','focus','helmet','body_armour','gloves','boots','belt','ring_1','ring_2','amulet','charm_1','charm_2','charm_3']
 
@@ -107,7 +108,7 @@ export function App() {
           <label htmlFor="itemtext">Deutschen oder englischen Itemtext einfügen</label>
           <textarea id="itemtext" className="item-input" rows={15} placeholder={'Item Class: Wands\nRarity: Rare\n…'} value={rawText} onPaste={e=>{const image=Array.from(e.clipboardData.items).find(item=>item.type.startsWith('image/'))?.getAsFile();if(image){e.preventDefault();void importScreenshot(image)}}} onChange={e=>{ocrRequest.current?.abort();ocrRequest.current=null;setRecognizing(false);setRawText(e.target.value);invalidate()}}/>
           <div className="screenshot-import"><span>Screenshot hier mit Strg+V einfügen oder</span><label className={`file-button ${recognizing?'is-disabled':''}`}>{recognizing?'Text wird lokal erkannt …':'Bild auswählen'}<input aria-label="Item-Screenshot auswählen" disabled={recognizing} type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>{void importScreenshot(e.currentTarget.files?.[0]);e.currentTarget.value=''}}/></label><small>OCR läuft ausschließlich lokal. Der erkannte Text bleibt editierbar und wird nie automatisch bewertet.</small></div>
-          <div className="form-footer"><span>{rawText.trim() ? `${rawText.length} Zeichen` : 'Bereit für deinen Itemtext'}</span><button className="primary-action" disabled={loading||!rawText.trim()||!buildId}>{loading?<><span className="spinner" aria-hidden="true"/>API vergleicht …</>:'Mit ausgerüstetem Item vergleichen'}</button></div>
+          <div className="form-footer"><span>{rawText.trim() ? `${rawText.length} Zeichen` : 'Bereit für deinen Itemtext'}</span><button className="primary-action" disabled={loading||!rawText.trim()||!buildId}>{loading?<><span className="spinner" aria-hidden="true"/>KI vergleicht …</>:'Mit ausgerüstetem Item vergleichen'}</button></div>
         </form>
 
         {formatNotice&&<p className="notice" role="status">{formatNotice}</p>}
@@ -136,6 +137,7 @@ export function App() {
       </div>
 
       <aside className="sidebar" aria-label="Build und Equipment">
+        <ChatGPTPlanSettings />
         <section className="panel compact-panel"><div className="panel-heading"><div><p className="step-label">Kontext</p><h2>Aktiver Build</h2></div><span className="status-dot" title="Aktiv"/></div>
           <label>Aktiver Build<select aria-label="Aktiver Build" value={buildId??''} disabled={deletingBuild||mutatingEquipment} onChange={e=>void persistActiveBuild(e.target.value)}><option value="" disabled>{builds.length?'Build wählen':'Keine Builds vorhanden'}</option>{builds.map(b=><option key={b.build_id} value={b.build_id}>{b.name} · v{b.version}</option>)}</select></label>
           {!activeBuild&&<p className="equipment-help">Füge einen Build-Link hinzu, um Equipment zu verwalten und Items zu vergleichen.</p>}{activeBuild&&<div className="active-build-card"><strong>{activeBuild.name}</strong><span>{activeBuild.archetype}</span><a href={activeBuild.source_url} target="_blank" rel="noreferrer">Quelle und Variante: {activeBuild.source_variant}</a><button className="danger-button" type="button" disabled={deletingBuild||mutatingEquipment} onClick={()=>void removeActiveBuild()}>{deletingBuild?'Build wird gelöscht …':'Build löschen'}</button></div>}

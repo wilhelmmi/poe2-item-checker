@@ -131,12 +131,13 @@ class OpenAIEvaluationProvider:
     def __init__(
         self, *, api_key: str, model: str, reasoning_effort: str, timeout: float,
         max_retries: int, max_input_chars: int, max_output_tokens: int,
-        rate_limit_per_minute: int, client: Any | None = None,
+        rate_limit_per_minute: int, client: Any | None = None, resolve_modifiers: bool = True,
     ) -> None:
         self.model = model
         self.reasoning_effort = reasoning_effort
         self.max_input_chars = max_input_chars
         self.max_output_tokens = max_output_tokens
+        self.resolve_modifiers = resolve_modifiers
         self.client = client or AsyncOpenAI(
             api_key=api_key, timeout=timeout, max_retries=max_retries
         )
@@ -148,6 +149,8 @@ class OpenAIEvaluationProvider:
     async def resolve_unknown_modifiers(
         self, modifiers: list[tuple[int, str]]
     ) -> list[dict[str, Any]]:
+        if not self.resolve_modifiers:
+            return []
         bounded = [
             {"modifier_index": index, "raw_text": raw_text[:500]}
             for index, raw_text in modifiers[:8]

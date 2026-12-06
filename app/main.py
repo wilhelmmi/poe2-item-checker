@@ -6,10 +6,32 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.chatgpt_plan import LOCAL_ORIGIN, router as chatgpt_plan_router
 from app.api.routes import router
+from app.core.config import get_settings
 
 app = FastAPI(title="PoE 2 Build Item Checker", version="0.1.0")
 app.include_router(router)
+app.include_router(chatgpt_plan_router)
+
+
+@app.middleware("http")
+async def restrict_chatgpt_plan_to_local_browser(request: Request, call_next):
+    settings = get_settings()
+    if settings.poe2_ai_provider == "chatgpt_plan":
+        expected_host = LOCAL_ORIGIN.removeprefix("http://")
+        if request.headers.getlist("host") != [expected_host]:
+            return JSONResponse({"detail": "Open the app at " + LOCAL_ORIGIN}, status_code=403)
+        if request.method not in {"GET", "HEAD", "OPTIONS"} and (
+            request.headers.getlist("origin") != [LOCAL_ORIGIN]
+        ):
+            return JSONResponse({"detail": "Invalid request origin."}, status_code=403)
+    response = await call_next(request)
+    if settings.poe2_ai_provider == "chatgpt_plan":
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @app.exception_handler(RequestValidationError)
@@ -49,5 +71,7 @@ if static_dir.is_dir():
     def frontend(path: str) -> FileResponse:
         if path == "api" or path.startswith("api/"):
             raise HTTPException(status_code=404)
-        candidate = static_dir / path
-        return FileResponse(candidate if candidate.is_file() else static_dir / "index.html")
+        # Serve explicit static entry points, never a request-selected filesystem path.
+        if path in {"favicon.ico", "favicon.svg", "favicon-32.png"}:
+            return FileResponse(static_dir / path)
+        return FileResponse(static_dir / "index.html")

@@ -10,6 +10,10 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./app.db"
     app_host: str = "0.0.0.0"
     app_port: int = 8080
+    poe2_bind_address: str = "0.0.0.0"
+    poe2_ai_provider: Literal["api_key", "chatgpt_plan"] = "api_key"
+    chatgpt_plan_model: str = ""  # Empty selects an eligible model for this login.
+    chatgpt_plan_state_file: Path = Path("/data/.chatgpt-plan/session.json")
     openai_api_key: SecretStr | None = None
     openai_api_key_file: Path | None = None
     openai_model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] = "gpt-5.6-luna"

@@ -272,7 +272,7 @@ describe('API-only comparison', () => {
     const parse={item:parsedItem,warnings:[],line_break_suggestion:null,auto_format_status:'unchanged'}
     let finishSave:(value:Response)=>void=()=>undefined
     const pendingSave=new Promise<Response>(resolve=>{finishSave=resolve})
-    const fetchMock=vi.fn((input:RequestInfo|URL,_init?:RequestInit)=>input==='/api/builds'?response([build]):input==='/api/builds/active'?response({build_id:build.build_id}):String(input).endsWith('/equipment')?response(emptyEquipment()):input==='/api/items/parse'?response(parse):input==='/api/items/evaluate'?response(evaluation):pendingSave)
+    const fetchMock=vi.fn((input:RequestInfo|URL,_init?:RequestInit)=>input==='/api/builds'?response([build]):input==='/api/builds/active'?response({build_id:build.build_id}):String(input).endsWith('/equipment')?response(emptyEquipment()):input==='/api/items/parse'?response(parse):input==='/api/items/evaluate'?response(evaluation):String(input).endsWith('/equipment/equip')?pendingSave:response({}))
     vi.stubGlobal('fetch',fetchMock);render(<App/>);await screen.findByText(/Quelle und Variante/)
     fireEvent.change(screen.getByLabelText('Deutschen oder englischen Itemtext einfügen'),{target:{value:'item'}})
     fireEvent.click(screen.getByRole('button',{name:'Mit ausgerüstetem Item vergleichen'}));await screen.findByText(/Candidate ist besser/)
