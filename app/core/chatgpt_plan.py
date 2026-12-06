@@ -46,11 +46,14 @@ MAX_BYTES = 192_000
 
 
 class ChatGPTPlanError(Exception):
-    def __init__(self, code: str, public_message: str, status_code: int = 400) -> None:
+    def __init__(
+        self, code: str, public_message: str, status_code: int = 400, *, phase: str = ""
+    ) -> None:
         super().__init__(public_message)
         self.code = code
         self.public_message = public_message
         self.status_code = status_code
+        self.phase = phase
 
 
 @dataclass(frozen=True, repr=False)
@@ -70,10 +73,10 @@ def _storage_error() -> ChatGPTPlanError:
     )
 
 
-def _invalid_oauth() -> ChatGPTPlanError:
+def _invalid_oauth(phase: str = "callback") -> ChatGPTPlanError:
     return ChatGPTPlanError(
         "chatgpt_invalid_oauth", "Die ChatGPT-Anmeldung konnte nicht bestätigt werden. "
-        "Bitte erneut anmelden."
+        "Bitte erneut anmelden.", phase=phase,
     )
 
 
@@ -90,9 +93,10 @@ def _reauthorize() -> ChatGPTPlanError:
     )
 
 
-def _provider_error() -> ChatGPTPlanError:
+def _provider_error(phase: str = "provider") -> ChatGPTPlanError:
     return ChatGPTPlanError(
-        "chatgpt_auth_unavailable", "Die ChatGPT-Anmeldung ist gerade nicht erreichbar.", 503
+        "chatgpt_auth_unavailable", "Die ChatGPT-Anmeldung ist gerade nicht erreichbar.", 503,
+        phase=phase,
     )
 
 
@@ -301,7 +305,7 @@ class ChatGPTPlanSession:
             or not isinstance(state, str) or not STATE_RE.fullmatch(state)
             or not hmac.compare_digest(state, pending.state)
         ):
-            raise _invalid_oauth()
+            raise _invalid_oauth("state")
         self._attempt = None
         return pending
 
@@ -310,7 +314,8 @@ class ChatGPTPlanSession:
 
     def _http(self) -> httpx.AsyncClient:
         return httpx.AsyncClient(
-            timeout=10.0, follow_redirects=False, trust_env=False, transport=self._transport
+            timeout=10.0, follow_redirects=False, trust_env=False, transport=self._transport,
+            headers={"Accept": "application/json"},
         )
 
     @staticmethod
@@ -331,55 +336,65 @@ class ChatGPTPlanSession:
         try:
             response = await http.post(TOKEN, data={**fields, "resource": RESOURCE})
         except httpx.HTTPError:
-            raise _provider_error() from None
+            raise _provider_error("token-unreachable") from None
         if response.status_code == 429:
             raise ChatGPTPlanError(
                 "chatgpt_auth_rate_limited", "ChatGPT begrenzt die Anfragen gerade. "
                 "Bitte später erneut versuchen.", 429
             )
         if response.status_code >= 500 or response.is_redirect:
-            raise _provider_error()
-        value = self._object(response)
+            raise _provider_error("token-unreachable")
+        try:
+            value = self._object(response)
+        except ChatGPTPlanError:
+            raise _provider_error("token-response") from None
         if response.status_code != 200:
-            if refresh and value.get("error") in ("invalid_grant", "invalid_client"):
+            error = value.get("error")
+            if refresh and error in ("invalid_grant", "invalid_client"):
                 raise _reauthorize()
-            raise _invalid_oauth()
+            if error == "invalid_grant":
+                raise _invalid_oauth("token-code-rejected")
+            if error == "invalid_client":
+                raise _invalid_oauth("token-client-rejected")
+            raise _invalid_oauth("token-rejected")
         return value
 
     async def _verify_id(
         self, http: httpx.AsyncClient, token: Any, client_id: str, nonce: str | None
     ) -> dict[str, Any]:
         if not _secret(token):
-            raise _invalid_oauth()
+            raise _invalid_oauth("identity")
         try:
             header = jwt.get_unverified_header(token)
         except jwt.PyJWTError:
-            raise _invalid_oauth() from None
+            raise _invalid_oauth("identity") from None
         if header.get("alg") != "RS256" or not _secret(header.get("kid"), 256):
-            raise _invalid_oauth()
+            raise _invalid_oauth("identity")
         try:
             response = await http.get(JWKS)
             response.raise_for_status()
         except httpx.HTTPError:
-            raise _provider_error() from None
+            raise _provider_error("key-service") from None
         keys = self._object(response).get("keys")
         if not isinstance(keys, list):
-            raise _provider_error()
+            raise _provider_error("key-service")
         candidates = [
             key for key in keys if isinstance(key, dict) and key.get("kid") == header["kid"]
             and key.get("kty") == "RSA" and key.get("use", "sig") == "sig"
             and key.get("alg", "RS256") == "RS256"
         ]
         if len(candidates) != 1:
-            raise _invalid_oauth()
+            raise _invalid_oauth("signing-key")
         try:
             key = jwt.PyJWK.from_dict(candidates[0], algorithm="RS256")
             claims = jwt.decode(
                 token, key.key, algorithms=["RS256"], issuer=ISSUER, audience=client_id,
-                options={"require": ["iss", "aud", "exp", "sub"]},
+                options={"require": ["iss", "aud", "exp", "sub"]}, leeway=5,
             )
+        except (jwt.ExpiredSignatureError, jwt.ImmatureSignatureError, jwt.InvalidIssuedAtError):
+            raise _invalid_oauth("identity-time") from None
         except (ValueError, TypeError, OverflowError, jwt.PyJWTError):
-            raise _invalid_oauth() from None
+            raise _invalid_oauth("identity") from None
         audience = claims["aud"]
         authorized = claims.get("azp")
         if (
@@ -387,13 +402,13 @@ class ChatGPTPlanSession:
             or (isinstance(audience, list) and len(audience) > 1 and authorized != client_id)
             or not _secret(claims["sub"])
         ):
-            raise _invalid_oauth()
+            raise _invalid_oauth("identity")
         if nonce is not None:
             supplied = claims.get("nonce")
             if not isinstance(supplied, str) or not STATE_RE.fullmatch(supplied):
-                raise _invalid_oauth()
+                raise _invalid_oauth("identity-nonce")
             if not hmac.compare_digest(supplied, nonce):
-                raise _invalid_oauth()
+                raise _invalid_oauth("identity-nonce")
         return claims
 
     def _updated(
@@ -415,7 +430,7 @@ class ChatGPTPlanSession:
             or isinstance(lifetime, bool) or not isinstance(lifetime, (int, float))
             or not 0 < lifetime <= 7 * 86400
         ):
-            raise _invalid_oauth()
+            raise _invalid_oauth("token-fields")
         return {
             **record, "scopes": sorted(set(scopes)), "access_token": access,
             "refresh_token": renew, "expires_at": time() + lifetime, "token_type": "Bearer",
