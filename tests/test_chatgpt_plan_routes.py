@@ -35,11 +35,14 @@ def local_plan(monkeypatch, tmp_path: Path):
 
 def test_browser_connect_status_and_disconnect(local_plan):
     client = TestClient(app, base_url=ORIGIN, follow_redirects=False)
-    status = client.get(PREFIX + "/status")\n    assert status.json() == {"mode": "chatgpt_plan", "connected": False}\n    assert status.headers["referrer-policy"] == "same-origin"
+    status = client.get(PREFIX + "/status")
+    assert status.json() == {"mode": "chatgpt_plan", "connected": False}
+    assert status.headers["referrer-policy"] == "same-origin"
     start = client.post(PREFIX + "/start", headers={"Origin": ORIGIN})
     assert start.status_code == 303
     assert start.headers["location"].startswith("https://auth.openai.com/")
-    assert start.headers["cache-control"] == "no-store"\n    assert start.headers["referrer-policy"] == "no-referrer"
+    assert start.headers["cache-control"] == "no-store"
+    assert start.headers["referrer-policy"] == "no-referrer"
     reply = client.get(PREFIX + "/callback", params={
         "state": "synthetic", "code": "example-code", "client_id": "oaiapp_mock",
     })
