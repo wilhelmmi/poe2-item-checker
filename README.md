@@ -196,3 +196,43 @@ cd frontend && npm test -- --run && npm run build
 ## Roadmap
 
 Ein separater Crafting- oder Marktwert-Check ist nicht Teil dieses Releases.
+
+## ChatGPT-Abo statt API-Key für Bewertungen (Vorschau)
+
+Der **Item-Vergleich** und **Upgrade-Planer** können nach deiner Freigabe über
+[Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source)
+dein verfügbares ChatGPT-Kontingent nutzen, z. B. mit Plus. Die App wechselt für
+diese Bewertungen nie automatisch auf den kostenpflichtigen API-Key. Ein
+erreichtes Kontingent oder ein abgelaufener Login wird als Fehler angezeigt.
+Die separate Webanalyse neuer Build-Links bleibt API-Key-basiert; ohne Key
+steht diese Funktion nicht zur Verfügung. Lokale Texterkennung und PoB2-Import
+brauchen weder ein Abo noch einen API-Key.
+
+1. Im **bestehenden** Portainer-Git-Stack die Variablen
+   `POE2_AI_PROVIDER=chatgpt_plan` und `POE2_BIND_ADDRESS=127.0.0.1` setzen,
+   dann **Pull and redeploy**. Das Datenvolume `poe2-data` behalten.
+2. Nutze Docker Engine 28 oder neuer (oder eine Host-Firewall, die den Port
+   zuverlässig nur lokal erreichbar macht). Ist Docker auf demselben Rechner wie dein Browser, öffne
+   **http://127.0.0.1:8080**. Auf einem separaten Docker-Host nutze einen
+   SSH-Tunnel von deinem Rechner aus (ersetze Benutzer und Host):
+   ```sh
+   ssh -N -L 127.0.0.1:8080:127.0.0.1:8080 BENUTZER@DOCKER-HOST
+   ```
+   Solange der Tunnel läuft, öffne ebenfalls **http://127.0.0.1:8080**.
+   Nicht über LAN-IP oder `localhost` öffnen: OpenAI leitet den Browser
+   ausschließlich zur exakten Loopback-Adresse zurück.
+3. Rechts unter **ChatGPT-Abo** auf **Continue with ChatGPT** klicken, dein
+   Konto wählen und die Nutzung deines Abos freigeben. Die Zugangsdaten bleiben
+   serverseitig im Datenvolume. Sie erscheinen nicht im Build-/Equipment-Export;
+   das vollständige Docker-Volume und Backups müssen privat bleiben.
+4. Zum Abmelden **ChatGPT trennen** wählen. Falls der Zugriff nur lokal
+   entfernt werden konnte, kannst du ihn auch in den ChatGPT-Nutzungseinstellungen
+   entziehen.
+
+Der Abo-Modus ist für einen einzelnen lokalen Nutzer gedacht. Den Docker-Port
+nicht freigeben oder über einen Reverse Proxy erreichbar machen. Hänge keine
+fremden Container an das Compose-Netzwerk. Bei einem Start ohne Docker den
+Server direkt an `127.0.0.1:8080` binden und Uvicorn mit
+`--no-access-log --no-proxy-headers` starten.
+Mit `POE2_AI_PROVIDER=api_key` stellst du den vorherigen Betrieb wieder her;
+dann kannst du bei Bedarf auch die bisherige LAN-Bindung wieder setzen.

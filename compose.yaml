@@ -1,8 +1,11 @@
 services:
   app:
     build: .
-    ports: ["8080:8080"]
+    ports: ["${POE2_BIND_ADDRESS:-0.0.0.0}:8080:8080"]
     environment:
+      POE2_BIND_ADDRESS: ${POE2_BIND_ADDRESS:-0.0.0.0}
+      POE2_AI_PROVIDER: ${POE2_AI_PROVIDER:-api_key}
+      CHATGPT_PLAN_MODEL: ${CHATGPT_PLAN_MODEL:-}
       DATABASE_URL: sqlite:////data/app.db
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_API_KEY_FILE: ${OPENAI_API_KEY_FILE:-}
